@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexa AI — Intelligent Conversational Workspace</title>
+    <meta name="description" content="Nexa AI — A modern, high-speed AI chatbot powered by Google Gemini 3.5 Flash and Python Flask.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Highlight.js for Code Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" id="hljsTheme">
+    
+    <!-- Theme Controller: prevents FOUC & keeps icon/title in sync -->
+    <script>
+        function applyNexaTheme(theme) {
+            var t = (theme === 'light') ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+            if (document.body) document.body.setAttribute('data-theme', t);
+            localStorage.setItem('nexa_theme', t);
+            var icon = document.getElementById('themeIcon');
+            var btn  = document.getElementById('themeToggleBtn');
+            if (icon) icon.className = t === 'light' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+            if (btn)  btn.setAttribute('title', t === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+            var hljsEl = document.getElementById('hljsTheme');
+            if (hljsEl) hljsEl.href = t === 'light'
+                ? 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css'
+                : 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css';
+        }
+        function toggleNexaTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            applyNexaTheme(cur === 'dark' ? 'light' : 'dark');
+            if (window.chatApp && window.chatApp.ui && typeof window.chatApp.ui.toast === 'function') {
+                var next = document.documentElement.getAttribute('data-theme');
+                window.chatApp.ui.toast('Switched to ' + (next === 'dark' ? 'Dark' : 'Light') + ' Mode', 'info');
+            }
+        }
+        // Apply immediately before first paint to prevent FOUC
+        (function() {
+            var saved = localStorage.getItem('nexa_theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', saved);
+        })();
+        // Sync icon once DOM elements are available
+        document.addEventListener('DOMContentLoaded', function() {
+            applyNexaTheme(localStorage.getItem('nexa_theme') || 'dark');
+        });
+    </script>
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- Ambient Glowing Background Aura -->
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="aura-orb aura-1"></div>
+        <div class="aura-orb aura-2"></div>
+        <div class="aura-orb aura-3"></div>
+    </div>
+
+    <!-- Mobile Sidebar Backdrop Overlay -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+    <!-- Main App Container -->
+    <div class="app-layout">
+
+        <!-- ==================== LEFT SIDEBAR ==================== -->
+        <aside class="sidebar" id="sidebar" aria-label="Chat sidebar">
+            <!-- Sidebar Header & Brand Title -->
+            <div class="sidebar-header">
+                <div class="brand">
+                    <div class="brand-logo-gemini">
+                        <svg viewBox="0 0 24 24" fill="none" class="gemini-sparkle-svg" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 0C12 6.627 6.627 12 0 12C6.627 12 12 17.373 12 24C12 17.373 17.373 12 24 12C17.373 12 12 6.627 12 0Z" fill="url(#nexa-gradient)"/>
+                            <defs>
+                                <linearGradient id="nexa-gradient" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#4285F4"/>
+                                    <stop offset="0.5" stop-color="#9B72CB"/>
+                                    <stop offset="1" stop-color="#D96570"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <span class="brand-title">Nexa AI</span>
+                </div>
+                <button class="sidebar-close-btn" id="sidebarCloseBtn" title="Close sidebar" aria-label="Close sidebar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- New Chat Button (Gradient Styled) -->
+            <div class="sidebar-action-wrap">
+                <button class="btn-new-chat" id="newChatBtn" title="Start a new chat">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>New Chat</span>
+                </button>
+            </div>
+
+            <!-- Recent Conversations List -->
+            <div class="sidebar-section-container">
+                <div class="sidebar-section-heading">
+                    <span><i class="fa-regular fa-message"></i> RECENT CHATS</span>
+                </div>
+                <div class="conversations-list" id="conversationsList" role="navigation" aria-label="Recent conversations">
+                    <!-- Dynamic conversation items rendered by ChatHistory -->
+                </div>
+            </div>
+
+            <!-- Sidebar Footer Controls -->
+            <div class="sidebar-footer">
+                <button class="sidebar-footer-btn" id="clearChatBtn" title="Clear all chats">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Clear All</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ==================== MAIN CHAT AREA ==================== -->
+        <main class="chat-main-section">
+
+            <!-- Top Header Bar -->
+            <header class="chat-header">
+                <div class="header-left">
+                    <button class="menu-toggle-btn" id="sidebarToggleBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
+                        <i class="fa-solid fa-bars-staggered"></i>
+                    </button>
+                    <div class="header-bot-info">
+                        <div class="bot-icon-small">
+                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 0C12 6.627 6.627 12 0 12C6.627 12 12 17.373 12 24C12 17.373 17.373 12 24 12C17.373 12 12 6.627 12 0Z" fill="url(#nexa-h-grad)"/>
+                                <defs>
+                                    <linearGradient id="nexa-h-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                                        <stop stop-color="#4285F4"/>
+                                        <stop offset="0.5" stop-color="#9B72CB"/>
+                                        <stop offset="1" stop-color="#D96570"/>
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                        </div>
+                        <h1 class="bot-name" id="currentChatTitle">Nexa AI</h1>
+                        <span class="header-model-pill" id="modelBadge" title="Active Gemini Model">Connecting...</span>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <button class="theme-icon-btn" id="themeToggleBtn" onclick="toggleNexaTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+                        <i class="fa-solid fa-moon" id="themeIcon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Scrollable Body -->
+            <div class="chat-body-container" id="chatBody">
+
+                <!-- Welcome Screen / Empty State -->
+                <div class="welcome-screen" id="welcomeScreen">
+                    <div class="welcome-hero-card">
+                        <div class="welcome-logo-glow">
+                            <div class="glow-ring"></div>
+                            <svg viewBox="0 0 24 24" fill="none" class="welcome-sparkle" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 0C12 6.627 6.627 12 0 12C6.627 12 12 17.373 12 24C12 17.373 17.373 12 24 12C17.373 12 12 6.627 12 0Z" fill="url(#nexa-welcome-grad)"/>
+                                <defs>
+                                    <linearGradient id="nexa-welcome-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                                        <stop stop-color="#4285F4"/>
+                                        <stop offset="0.5" stop-color="#9B72CB"/>
+                                        <stop offset="1" stop-color="#D96570"/>
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                        </div>
+                        <h2 class="welcome-greeting">Hello!</h2>
+                        <h3 class="welcome-subtext">How can I help you today?</h3>
+                        <p class="welcome-desc">Ask anything, generate code, brainstorm creative ideas, or study complex topics with high-speed intelligence.</p>
+                    </div>
+
+                    <!-- 4 Suggestion Cards -->
+                    <div class="suggestions-grid">
+                        <div class="suggestion-card" data-prompt="Explain Python programming language, its key features, and why it's popular in simple terms." role="button" tabindex="0">
+                            <div class="suggestion-icon-box icon-explain">
+                                <i class="fa-solid fa-lightbulb"></i>
+                            </div>
+                            <div class="suggestion-content">
+                                <span class="suggestion-title">💡 Explain something</span>
+                                <span class="suggestion-subtitle">"Explain Python in simple terms"</span>
+                            </div>
+                        </div>
+
+                        <div class="suggestion-card" data-prompt="Write a modern Python FastAPI REST API with endpoints for CRUD operations and input validation." role="button" tabindex="0">
+                            <div class="suggestion-icon-box icon-code">
+                                <i class="fa-solid fa-code"></i>
+                            </div>
+                            <div class="suggestion-content">
+                                <span class="suggestion-title">Write code</span>
+                                <span class="suggestion-subtitle">"Write a Python FastAPI REST API"</span>
+                            </div>
+                        </div>
+
+                        <div class="suggestion-card" data-prompt="Help me study JavaScript asynchronous concepts including Promises, Async/Await, and the Event Loop." role="button" tabindex="0">
+                            <div class="suggestion-icon-box icon-study">
+                                <i class="fa-solid fa-book-open"></i>
+                            </div>
+                            <div class="suggestion-content">
+                                <span class="suggestion-title">🔰 Help me study</span>
+                                <span class="suggestion-subtitle">"Master JavaScript Async & Event Loop"</span>
+                            </div>
+                        </div>
+
+                        <div class="suggestion-card" data-prompt="Generate 5 innovative AI startup project ideas with technical architecture and target market." role="button" tabindex="0">
+                            <div class="suggestion-icon-box icon-ideas">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </div>
+                            <div class="suggestion-content">
+                                <span class="suggestion-title">✨ Generate ideas</span>
+                                <span class="suggestion-subtitle">"Brainstorm creative AI startup concepts"</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Messages List Container -->
+                <div class="messages-feed" id="messagesFeed" role="log" aria-live="polite">
+                    <!-- Messages dynamically rendered here by MessageManager -->
+                </div>
+
+                <!-- Typing / Thinking Indicator Bubble -->
+                <div class="typing-bubble-wrapper hidden" id="typingIndicator" aria-hidden="true">
+                    <div class="ai-avatar-badge">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 0C12 6.627 6.627 12 0 12C6.627 12 12 17.373 12 24C12 17.373 17.373 12 24 12C17.373 12 12 6.627 12 0Z" fill="url(#nexa-typ-grad)"/>
+                            <defs>
+                                <linearGradient id="nexa-typ-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#4285F4"/>
+                                    <stop offset="0.5" stop-color="#9B72CB"/>
+                                    <stop offset="1" stop-color="#D96570"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <div class="typing-bubble-content">
+                        <div class="typing-dots">
+                            <span class="dot"></span>
+                            <span class="dot"></span>
+                            <span class="dot"></span>
+                        </div>
+                        <span class="typing-label">Nexa AI is thinking...</span>
+                    </div>
+                </div>
+
+                <!-- Scroll-to-bottom Floating Button -->
+                <button class="scroll-to-bottom-btn hidden" id="scrollToBottomBtn" title="Scroll to bottom">
+                    <i class="fa-solid fa-arrow-down"></i>
+                </button>
+            </div>
+
+            <!-- ==================== MESSAGE INPUT AREA ==================== -->
+            <footer class="chat-input-footer">
+                
+                <!-- Attachment preview container -->
+                <div class="attachment-preview-bar hidden" id="attachmentPreviewBar">
+                    <div class="attachment-chip">
+                        <i class="fa-solid fa-file-code attachment-icon"></i>
+                        <span class="attachment-name" id="attachmentName">file.py</span>
+                        <span class="attachment-size" id="attachmentSize">1.2 KB</span>
+                        <button class="remove-attachment-btn" id="removeAttachmentBtn" title="Remove attachment">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Input Box Wrap -->
+                <div class="input-card-wrap">
+                    
+                    <!-- Hidden File Input -->
+                    <input type="file" id="fileInput" class="hidden-file-input" accept=".txt,.py,.js,.html,.css,.json,.md,.png,.jpg,.jpeg,.pdf">
+
+                    <form class="message-input-form" id="chatForm">
+                        
+                        <!-- Left Tools (Attachment, Emoji, Voice Mic) -->
+                        <div class="input-tools-left">
+                            <button type="button" class="tool-btn" id="attachBtn" title="Attach file (.py, .js, .txt, image)">
+                                <i class="fa-solid fa-paperclip"></i>
+                            </button>
+                            <button type="button" class="tool-btn" id="emojiBtn" title="Insert emoji">
+                                <i class="fa-regular fa-face-smile"></i>
+                            </button>
+                            <button type="button" class="tool-btn voice-btn" id="voiceBtn" title="Voice Input (Speech-to-Text)">
+                                <i class="fa-solid fa-microphone"></i>
+                            </button>
+                        </div>
+
+                        <!-- Auto-Expanding Textarea -->
+                        <div class="textarea-container">
+                            <textarea 
+                                id="messageInput" 
+                                class="message-textarea" 
+                                placeholder="Message Nexa AI... (Press Enter to send, Shift + Enter for new line)" 
+                                rows="1" 
+                                maxlength="10000"
+                                aria-label="Message input"
+                            ></textarea>
+                        </div>
+
+                        <!-- Right Tools (Character counter & Send Button) -->
+                        <div class="input-tools-right">
+                            <div class="char-count-pill" id="charCounter">0 / 10,000</div>
+                            <button type="submit" class="send-message-btn" id="sendBtn" title="Send message" disabled>
+                                <i class="fa-solid fa-arrow-up send-icon"></i>
+                                <div class="btn-spinner hidden"></div>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Emoji Picker Popover -->
+                    <div class="emoji-picker-popover hidden" id="emojiPicker">
+                        <div class="emoji-picker-header">
+                            <span class="emoji-picker-title">Emojis</span>
+                            <button class="emoji-picker-close" id="closeEmojiBtn">&times;</button>
+                        </div>
+                        <div class="emoji-grid" id="emojiGrid">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toastContainer" aria-live="assertive"></div>
+
+    <!-- External Libraries: Marked.js for Markdown & Highlight.js for Syntax Highlighting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/11.1.1/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <!-- Nexa AI — Consolidated Application -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

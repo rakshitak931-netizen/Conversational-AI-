@@ -1,0 +1,15 @@
+# ── Core Web Framework ─────────────────────────────────────────────────────────
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# ── Environment Variables ──────────────────────────────────────────────────────
+python-dotenv>=1.0.0
+
+# ── Google Gemini AI SDK (primary — modern unified SDK) ────────────────────────
+google-genai>=1.0.0
+
+# ── Google Generative AI SDK (legacy fallback — loaded if google-genai fails) ──
+google-generativeai>=0.8.0
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+markupsafe>=2.0.0
